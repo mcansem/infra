@@ -113,7 +113,7 @@ services:
       # .NET maps double underscores to nested configuration keys. The API's
       # JWT bearer authentication requires this signing key even for health
       # check requests that pass through the authentication middleware.
-      Jwt__Key: ${JWT_KEY:?JWT_KEY is required}
+      Jwt__Secret: ${JWT_SECRET:?JWT_SECRET is required}
     depends_on:
       postgres:
         condition: service_healthy

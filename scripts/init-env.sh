@@ -105,7 +105,7 @@ init_app_env() {
     return
   fi
 
-  local domain registry_url web_image_name web_image_tag image_name image_tag pg_db pg_user pg_password revalidate_secret jwt_key
+  local domain registry_url web_image_name web_image_tag image_name image_tag pg_db pg_user pg_password revalidate_secret jwt_secret
   domain="$(prompt DOMAIN_NAME app.example.com 'App public domain')"
   registry_url="$(prompt REGISTRY_URL registry.example.com:5000 'Private registry URL (host:port)')"
   web_image_name="$(prompt WEB_IMAGE_NAME your-web-name 'Web (frontend) image name (in the private registry)')"
@@ -120,7 +120,7 @@ init_app_env() {
   # Generated here, not left for a human to invent and copy into two
   # places.
   revalidate_secret="$(generate_secret)"
-  jwt_key="$(generate_secret)"
+  jwt_secret="$(generate_secret)"
 
   write_env "$env_file" \
     "DOMAIN_NAME=${domain}" \
@@ -133,11 +133,11 @@ init_app_env() {
     "POSTGRES_USER=${pg_user}" \
     "POSTGRES_PASSWORD=${pg_password}" \
     "REVALIDATE_SECRET=${revalidate_secret}" \
-    "JWT_KEY=${jwt_key}"
+    "JWT_SECRET=${jwt_secret}"
 
   GENERATED_SECRETS+=("docker/app/.env  POSTGRES_PASSWORD=${pg_password}")
   GENERATED_SECRETS+=("docker/app/.env  REVALIDATE_SECRET=${revalidate_secret}")
-  GENERATED_SECRETS+=("docker/app/.env  JWT_KEY=${jwt_key}")
+  GENERATED_SECRETS+=("docker/app/.env  JWT_SECRET=${jwt_secret}")
 }
 
 init_observability_env() {
