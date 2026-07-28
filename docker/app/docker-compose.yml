@@ -110,6 +110,10 @@ services:
       # reasoning as GRAFANA_DOMAIN staying consistent across two files -
       # except this one's simpler, both services already share this file).
       Publish__WebhookUrl: http://web:3000/api/revalidate?secret=${REVALIDATE_SECRET:?REVALIDATE_SECRET is required}
+      # .NET maps double underscores to nested configuration keys. The API's
+      # JWT bearer authentication requires this signing key even for health
+      # check requests that pass through the authentication middleware.
+      Jwt__Key: ${JWT_KEY:?JWT_KEY is required}
     depends_on:
       postgres:
         condition: service_healthy
