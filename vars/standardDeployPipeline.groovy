@@ -46,13 +46,31 @@ def call(Map config = [:]) {
         error("standardDeployPipeline: 'targetHost' is required")
     }
 
+    def hasImageName = config.imageName != null
+    def hasImages = config.images != null
+    if (hasImageName == hasImages) {
+        error("standardDeployPipeline: provide exactly one of 'imageName' or 'images'")
+    }
+
     def images = []
-    if (config.images) {
+    if (hasImages) {
+        if (!(config.images instanceof List) || config.images.isEmpty()) {
+            error("standardDeployPipeline: 'images' must be a non-empty list")
+        }
         images = config.images
     } else if (config.imageName) {
         images = [[name: config.imageName]]
     } else {
         error("standardDeployPipeline: either 'imageName' or 'images' is required")
+    }
+
+    images.each { img ->
+        if (!(img instanceof Map) || !img.name) {
+            error("standardDeployPipeline: every image must provide a 'name'")
+        }
+        if (img.buildArgs != null && !(img.buildArgs instanceof Map)) {
+            error("standardDeployPipeline: image '${img.name}' buildArgs must be a map")
+        }
     }
 
     def targetEnv = config.targetEnv ?: 'staging'
@@ -84,15 +102,29 @@ def call(Map config = [:]) {
                 }
             }
 
-            stage('Docker Build & Push') {
+            stage('Docker Build') {
+                steps {
+                    script {
+                        images.each { img ->
+                            def context = img.context ?: '.'
+                            def dockerfile = img.dockerfile ?: 'Dockerfile'
+                            def buildArgs = (img.buildArgs ?: [:]).collect { k, v -> "--build-arg ${k}=${v}" }.join(' ')
+                            def options = "-f ${context}/${dockerfile}"
+                            if (buildArgs) {
+                                options = "${options} ${buildArgs}"
+                            }
+                            docker.build("${img.name}:${env.BUILD_NUMBER}", "${options} ${context}")
+                        }
+                    }
+                }
+            }
+
+            stage('Push to registry') {
                 steps {
                     script {
                         docker.withRegistry(registryUrl, registryCredentialsId) {
                             images.each { img ->
-                                def context = img.context ?: '.'
-                                def dockerfile = img.dockerfile ?: 'Dockerfile'
-                                def buildArgs = (img.buildArgs ?: [:]).collect { k, v -> "--build-arg ${k}=${v}" }.join(' ')
-                                def image = docker.build("${img.name}:${env.BUILD_NUMBER}", "-f ${context}/${dockerfile} ${buildArgs} ${context}")
+                                def image = docker.image("${img.name}:${env.BUILD_NUMBER}")
                                 image.push()
                                 image.push('latest')
                             }
@@ -101,24 +133,25 @@ def call(Map config = [:]) {
                 }
             }
 
-            stage('Deploy via SSH') {
-                steps {
-                    sshagent([sshCredentialsId]) {
-                        sh """
-                            ssh -o StrictHostKeyChecking=no ${deployUser}@${config.targetHost} '
-                                cd ${remoteDir} &&
-                                docker compose pull &&
-                                docker compose up -d
-                            '
-                        """
-                    }
-                }
-            }
+            // Re-enable this stage once the remote Docker Compose deployment is ready.
+            // stage('Deploy via SSH') {
+            //     steps {
+            //         sshagent([sshCredentialsId]) {
+            //             sh """
+            //                 ssh -o StrictHostKeyChecking=no ${deployUser}@${config.targetHost} '
+            //                     cd ${remoteDir} &&
+            //                     docker compose pull &&
+            //                     docker compose up -d
+            //                 '
+            //             """
+            //         }
+            //     }
+            // }
         }
 
         post {
             success {
-                echo "Deployed [${images.collect { it.name }.join(', ')}]:${env.BUILD_NUMBER} to ${targetEnv} (${config.targetHost})"
+                echo "Pushed [${images.collect { it.name }.join(', ')}]:${env.BUILD_NUMBER} to ${registryUrl} (${targetEnv})"
             }
         }
     }
