@@ -13,6 +13,12 @@ networks:
   monitoring_agent_net:
     name: monitoring_agent_net
     external: true
+  jenkins_net:
+    name: jenkins_net
+    external: true
+  portainer_net:
+    name: portainer_net
+    external: true
 
 volumes:
   prometheus_data:
@@ -125,6 +131,9 @@ services:
       - uptime_kuma_data:/app/data
     networks:
       - observability_net
+      - jenkins_net
+      - monitoring_agent_net
+      - portainer_net
     deploy:
       resources:
         limits:
